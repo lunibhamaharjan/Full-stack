@@ -83,8 +83,6 @@ $courses = [
     ]
 ];
 
-// Task 3 and 4: Function calls
-
 $beginnerCourses = getCoursesByLevel($courses, "Beginner");
 
 $courseSummaries = getCourseSummaries($courses);
@@ -135,8 +133,6 @@ $totalWeeks = getTotalWeeks($courses);
                     <a href="#courses" class="button">Explore courses</a>
                 </div>
             </section>
-
-            <!-- Explore Courses -->
 
             <section class="gallery-section" id="courses">
                 <h2>Explore courses</h2>
@@ -322,9 +318,6 @@ $totalWeeks = getTotalWeeks($courses);
             </section>
 
         </div>
-
-        <!-- Sidebar -->
-
         <aside id="about">
             <h2>About StudyHub</h2>
 
