@@ -1,94 +1,90 @@
-
 <?php
-require_once 'functions.php';
-$courses = [
-    [
-        "number" => "01",
-        "category" => [
-            "Name" => "Web development",
-            "Level" => "Beginner",
-            "Length" => "6 weeks"
-        ],
-        "title" => "HTML & CSS Basics",
-        "description" => "Learn how webpages are structured with HTML and styled with CSS. Start by building your own simple website.",
-        "image" => "images/htmlcode.jpg",
-        "alt" => "Code displayed on a computer screen",
-        "link" => "https://www.w3schools.com/html/",
-        "linkText" => "Start learning",
-        "featured" => true
-    ],
+require_once 'connect.php';
 
-    [
-        "number" => "02",
-        "category" => [
-            "Name" => "Programming",
-            "Level" => "Beginner",
-            "Length" => "5 weeks"
-        ],
-        "title" => "Java Basics",
-        "description" => "Understand variables, conditions, loops and methods.",
-        "image" => "images/java.jpg",
-        "alt" => "Java code on laptop",
-        "link" => "https://www.w3schools.com/java/",
-        "linkText" => "Start learning",
-        "featured" => false
-    ],
+// Get search, filter and page values
+$search = trim($_GET['q'] ?? '');
+$filter = trim($_GET['filter'] ?? '');
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 3;
 
-    [
-        "number" => "03",
-        "category" => [
-            "Name" => "Python",
-            "Level" => "Intermediate",
-            "Length" => "9 weeks"
-        ],
-        "title" => "Python",
-        "description" => "Explore Python basics and learn how to work with data.",
-        "image" => "images/python.jpg",
-        "alt" => "Charts and data displayed on a screen",
-        "link" => "https://www.w3schools.com/python/",
-        "linkText" => "Start learning",
-        "featured" => false
-    ],
+$allStmt = $pdo->prepare(
+    "SELECT Course_ID, Title, Description, ImagePath, AltText,
+            Level, DurationWeeks, Featured, Category_ID
+     FROM Course
+     ORDER BY Course_ID ASC"
+);
 
-    [
-        "number" => "04",
-        "category" => [
-            "Name" => "Database",
-            "Level" => "Beginner",
-            "Length" => "4 weeks"
-        ],
-        "title" => "MySQL",
-        "description" => "Understand how databases work.",
-        "image" => "images/mysql.jpg",
-        "alt" => "Laptop used for database.",
-        "link" => "https://www.w3schools.com/mysql/",
-        "linkText" => "Start learning",
-        "featured" => false
-    ],
+$allStmt->execute();
+$allCourses = $allStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    [
-        "number" => "05",
-        "category" => [
-            "Name" => "Programming",
-            "Level" => "Intermediate",
-            "Length" => "12 weeks"
-        ],
-        "title" => "C++",
-        "description" => "Learn how to create computer programs.",
-        "image" => "images/c++.jpg",
-        "alt" => "Laptop used for C++",
-        "link" => "https://www.w3schools.com/cpp/",
-        "linkText" => "Start learning",
-        "featured" => false
-    ]
-];
+$beginnerCourses = [];
+$totalWeeks = 0;
+$courseSummaries = [];
 
-$beginnerCourses = getCoursesByLevel($courses, "Beginner");
+foreach ($allCourses as $course) {
 
-$courseSummaries = getCourseSummaries($courses);
+    if ($course['Level'] == "Beginner") {
+        $beginnerCourses[] = $course;
+    }
 
-$totalWeeks = getTotalWeeks($courses);
+    $totalWeeks += (int) $course['DurationWeeks'];
 
+    $courseSummaries[] = htmlspecialchars(
+        $course['Title'],
+        ENT_QUOTES,
+        'UTF-8'
+    ) . " - " . (int) $course['DurationWeeks'] . " weeks";
+}
+
+$where = [];
+$params = [];
+
+if ($search !== '') {
+    $where[] = 'Title LIKE :search';
+    $params['search'] = '%' . $search . '%';
+}
+
+if ($filter !== '') {
+    $where[] = 'Level = :filter';
+    $params['filter'] = $filter;
+}
+
+$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+$count = $pdo->prepare(
+    'SELECT COUNT(*) FROM Course' . $whereSql
+);
+
+$count->execute($params);
+
+$totalRecords = (int) $count->fetchColumn();
+
+// Calculate pagination
+$totalPages = max(1, (int) ceil($totalRecords / $perPage));
+
+$page = min($page, $totalPages);
+
+$offset = ($page - 1) * $perPage;
+
+// Get courses for the current page
+$sql = 'SELECT Course_ID, Title, Description, ImagePath, AltText,
+               Level, DurationWeeks, Featured, Category_ID
+        FROM Course'
+        . $whereSql
+        . ' ORDER BY Course_ID ASC LIMIT :limit OFFSET :offset';
+
+$stmt = $pdo->prepare($sql);
+
+foreach ($params as $key => $value) {
+    $stmt->bindValue(':' . $key, $value);
+}
+
+$stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+
+$stmt->execute();
+
+$courses = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <!DOCTYPE html>
@@ -107,6 +103,7 @@ $totalWeeks = getTotalWeeks($courses);
 
             <ul class="nav-links">
                 <li><a href="#courses">Courses</a></li>
+                <li><a href="add.php">Add Course</a></li>
                 <li><a href="#resources">Resources</a></li>
                 <li><a href="#tutorial">Tutorials</a></li>
                 <li><a href="#about">About</a></li>
@@ -134,111 +131,225 @@ $totalWeeks = getTotalWeeks($courses);
                 </div>
             </section>
 
-            <section class="gallery-section" id="courses">
+           <section class="gallery-section" id="courses">
+
                 <h2>Explore courses</h2>
+
+                <form method="get" action="index.php#courses" class="search-form">
+
+                    <input
+                        type="search"
+                        name="q"
+                        placeholder="Search courses..."
+                        value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>"
+                    >
+
+                    <select name="filter">
+                        <option value="">All Levels</option>
+
+                        <option value="Beginner" <?php echo $filter === 'Beginner' ? 'selected' : ''; ?>>
+                            Beginner
+                        </option>
+
+                        <option value="Intermediate" <?php echo $filter === 'Intermediate' ? 'selected' : ''; ?>>
+                            Intermediate
+                        </option>
+
+                        <option value="Advanced" <?php echo $filter === 'Advanced' ? 'selected' : ''; ?>>
+                            Advanced
+                        </option>
+                    </select>
+
+                    <button type="submit">Search</button>
+
+                    <a href="index.php">Reset</a>
+
+                </form>
 
                 <div class="gallery">
 
-                    <?php
-                    foreach ($courses as $course) {
-                    ?>
+                    <?php if (empty($courses)): ?>
 
-                    <article class="card <?php
-                        if ($course["featured"]) {
-                            echo "feature";
+                        <p>No records found.</p>
+
+                     <?php else: ?>
+
+                        <?php foreach ($courses as $course): ?>
+
+                            <article class="card <?php echo $course['Featured'] ? 'feature' : ''; ?>">
+
+                                 <?php if (!empty($course['ImagePath'])): ?>
+                                <?php
+                                $image = $course['ImagePath'];
+
+                                if (strpos($image, 'images/') === 0) {
+                                    $imageSrc = $image;
+                                } else {
+                                    $imageSrc = 'uploads/' . $image;
+                                }
+                                ?>
+
+                                <img src="<?php echo htmlspecialchars($imageSrc); ?>"
+                                     alt="<?php echo htmlspecialchars($course['AltText']); ?>">
+                            <?php endif; ?>
+
+                                <div class="card-body">
+
+                                    <p class="card-meta">
+                                        <span>
+                                            <?php echo sprintf('%02d', (int) $course['Course_ID']); ?>
+                                        </span>
+
+                                        <?php echo htmlspecialchars($course['Level'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                    </p>
+
+                                    <h3>
+                                        <?php echo htmlspecialchars($course['Title'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </h3>
+
+                                    <p>
+                                        <?php echo htmlspecialchars($course['Description'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                    </p>
+
+                                    <p>
+                                        Duration:
+                                        <?php echo (int) $course['DurationWeeks']; ?> weeks
+                                    </p>
+
+                                    <?php if ($course['Featured']): ?>
+                                        <span class="feature">Featured</span>
+                                    <?php endif; ?>
+                                    <div class="card-actions">
+
+                                        <a href="edit.php?id=<?php echo (int)$course['Course_ID']; ?>">
+                                            Edit
+                                        </a>
+
+                                        <a href="delete.php?id=<?php echo (int)$course['Course_ID']; ?>">
+                                            Delete
+                                        </a>
+
+                                    </div>
+                                </div>
+
+                            </article>
+
+                        <?php endforeach; ?>
+
+                    <?php endif; ?>
+
+                </div>
+
+                <div class="pagination">
+
+                    <?php
+                    for ($i = 1; $i <= $totalPages; $i++) {
+
+                        $linkParams = ['page' => $i];
+
+                        if ($search !== '') {
+                            $linkParams['q'] = $search;
                         }
-                    ?>">
 
-                        <img
-                            src="<?php echo $course["image"]; ?>"
-                            alt="<?php echo $course["alt"]; ?>">
+                        if ($filter !== '') {
+                            $linkParams['filter'] = $filter;
+                        }
 
-                        <div class="card-body">
+                        $url = 'index.php?' . http_build_query($linkParams) . '#courses';
 
-                            <p class="card-meta">
-                                <span><?php echo $course["number"]; ?></span>
-                                <?php echo $course["category"]["Name"]; ?>
-                            </p>
+                        echo '<a href="' . htmlspecialchars($url) . '"';
 
-                            <h3><?php echo $course["title"]; ?></h3>
+                        if ($page == $i) {
+                            echo ' class="active"';
+                        }
 
-                            <p>
-                                <?php echo $course["description"]; ?>
-                            </p>
-
-                            <a href="<?php echo $course["link"]; ?>" class="card-link">
-                                <?php echo $course["linkText"]; ?>
-                            </a>
-
-                        </div>
-                    </article>
-
-                    <?php
+                        echo '>' . $i . '</a> ';
                     }
                     ?>
 
                 </div>
+
             </section>
             <section class="gallery-section">
+
                 <h2>Beginner Courses</h2>
 
                 <div class="gallery">
 
-                    <?php
-                    foreach ($beginnerCourses as $course) {
-                    ?>
+                    <?php if (empty($beginnerCourses)): ?>
 
-                    <article class="card">
+                        <p>No beginner courses found.</p>
 
-                        <img
-                            src="<?php echo $course["image"]; ?>"
-                            alt="<?php echo $course["alt"]; ?>">
+                    <?php else: ?>
 
-                        <div class="card-body">
-                            <p class="card-meta">
-                                <span><?php echo $course["number"]; ?></span>
-                                <?php echo $course["category"]["Name"]; ?>
-                            </p>
+                        <?php foreach ($beginnerCourses as $course): ?>
 
-                            <h3><?php echo $course["title"]; ?></h3>
+                            <article class="card">
 
-                            <p><?php echo $course["description"]; ?></p>
+                                <?php if (!empty($course['ImagePath'])): ?>
+                                    <?php
+                                    $image = $course['ImagePath'];
 
-                            <a href="<?php echo $course["link"]; ?>" class="card-link">
-                                <?php echo $course["linkText"]; ?>
-                            </a>
+                                    if (strpos($image, 'images/') === 0) {
+                                        $imageSrc = $image;
+                                    } else {
+                                        $imageSrc = 'uploads/' . $image;
+                                    }
+                                    ?>
 
-                        </div>
-                    </article>
+                                    <img src="<?php echo htmlspecialchars($imageSrc); ?>"
+                                         alt="<?php echo htmlspecialchars($course['AltText']); ?>">
+                                <?php endif; ?>
 
-                    <?php
-                    }
-                    ?>
+                                <div class="card-body">
+
+                                    <p class="card-meta">
+                                        <span>
+                                            <?php echo sprintf('%02d', (int) $course['Course_ID']); ?>
+                                        </span>
+                                        Beginner
+                                    </p>
+
+                                    <h3>
+                                        <?php echo htmlspecialchars($course['Title'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </h3>
+
+                                    <p>
+                                        <?php echo htmlspecialchars($course['Description'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
+                                    </p>
+
+                                </div>
+
+                            </article>
+
+                        <?php endforeach; ?>
+
+                    <?php endif; ?>
 
                 </div>
+
             </section>
 
             <section class="resources-section">
+
                 <h2>Course at a glance</h2>
 
                 <ul>
-                    <?php
-                    foreach ($courseSummaries as $summary) {
-                        echo "<li>" . $summary . "</li>";
-                    }
-                    ?>
+                    <?php foreach ($courseSummaries as $summary): ?>
+                        <li><?php echo $summary; ?></li>
+                    <?php endforeach; ?>
                 </ul>
+
             </section>
             <section class="resources-section">
                 <h2>Total Study Time</h2>
 
                 <p>
                     <?php
-                    echo formatDuration($totalWeeks);
+                        echo $totalWeeks . ($totalWeeks == 1 ? " week" : " weeks");
                     ?>
                 </p>
             </section>
-
             <section class="resources-section" id="resources">
                 <h2>Useful resources</h2>
 
