@@ -1,5 +1,6 @@
 <?php
-require_once 'connect.php';
+require_once __DIR__ . '/session_config.php';
+require_once __DIR__. '/connect.php';
 
 // Get search, filter and page values
 $search = trim($_GET['q'] ?? '');
@@ -107,6 +108,19 @@ $courses = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <li><a href="#resources">Resources</a></li>
                 <li><a href="#tutorial">Tutorials</a></li>
                 <li><a href="#about">About</a></li>
+                <?php if (isset($_SESSION['user_id'])): ?>
+
+                    <li><a href="logout.php">Logout</a></li>
+                    <li class="welcome-message">
+                        Welcome, <?php echo htmlspecialchars($_SESSION['username']); ?>
+                    </li>
+
+                <?php else: ?>
+
+                    <li><a href="login.php">Login</a></li>
+                    <li><a href="register.php">Register</a></li>
+
+                <?php endif; ?>
             </ul>
         </nav>
     </header>
@@ -153,10 +167,6 @@ $courses = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                         <option value="Intermediate" <?php echo $filter === 'Intermediate' ? 'selected' : ''; ?>>
                             Intermediate
-                        </option>
-
-                        <option value="Advanced" <?php echo $filter === 'Advanced' ? 'selected' : ''; ?>>
-                            Advanced
                         </option>
                     </select>
 

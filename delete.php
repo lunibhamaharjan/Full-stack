@@ -1,6 +1,7 @@
 <?php
-require __DIR__ . '/connect.php';
-
+require_once __DIR__. '/session_config.php';
+require_once __DIR__.'/auth_check.php';
+require_once __DIR__ . '/connect.php';
 $id = filter_var($_GET['id'] ?? '', FILTER_VALIDATE_INT);
 
 if ($id === false || $id < 1) {
@@ -66,7 +67,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="site-header">
+    <nav>
+        <a href="index.php" class="logo">Study<span>Hub</span></a>
 
+        <ul class="nav-links">
+            <li><a href="index.php#courses">Courses</a></li>
+            <li><a href="index.php#resources">Resources</a></li>
+            <li><a href="index.php#tutorial">Tutorials</a></li>
+            <li><a href="index.php#about">About</a></li>
+            <li><a href="logout.php">Logout</a></li>
+        </ul>
+    </nav>
+</header>
 <main class="form-page">
 
     <h1>Delete Course</h1>
@@ -86,6 +99,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </form>
 
 </main>
+<footer id="contact">
+        <p>StudyHub / Student Learning Resource Platform</p>
 
+        <p class="footer-mail">
+            <a href="mailto:studyhub123@gmail.com">studyhub123@gmail.com</a>
+        </p>
+    </footer>
 </body>
 </html>

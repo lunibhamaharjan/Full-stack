@@ -541,3 +541,6 @@ footer small {
     background-color: var(--ink);
     color: white;
 }
+.welcome-message{
+    color: red;
+}
